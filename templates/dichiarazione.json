@@ -1,0 +1,25 @@
+{
+  "elements": [
+    { "type": "image", "file": "logo.png", "x": 40, "y": 30, "h": 70 },
+
+    { "type": "text", "x": 40, "y": 150, "size": 18, "bold": true, "align": "center", "text": "{{t:dc.title}}" },
+    { "type": "text", "x": 40, "y": 170, "size": 10, "align": "center", "text": "{{t:dc.subtitle}}" },
+    { "type": "text", "x": 40, "y": 180, "size": 14, "align": "center", "text": "{{t:dc.fabbricante}}" },    
+    { "type": "line", "x1": 40, "y1": 190, "x2": 555, "y2": 185, "w": 1 },
+
+    { "type": "text", "x": 40, "y": 215, "size": 11, "width": 515, "text": "{{t:dc.intro}}" },
+
+    { "type": "rect", "x": 40, "y": 230, "w": 515, "h": 120, "lineWidth": 0.5, "stroke": "#999999", "fill": "#F2F2F2" },
+    { "type": "fields", "x": 55, "y": 252, "size": 11, "labelWidth": 170, "valueWidth": 320, "step": 20,
+      "columns": ["matricola", "descrizione", "modello", "anno_costruzione", "cliente"] },
+
+    { "type": "text", "x": 40, "y": 380, "size": 11, "width": 515, "text": "{{t:dc.body}}" },
+
+    { "type": "text", "x": 40, "y": 600, "size": 11, "text": "{{t:dc.place}}: {{data}}" },
+    { "type": "text", "x": 40, "y": 600, "size": 11, "bold": true, "align": "right", "text": "{{t:dc.sign}}" },
+    { "type": "line", "x1": 375, "y1": 660, "x2": 555, "y2": 660, "w": 0.5 },
+
+    { "type": "line", "x1": 40, "y1": 790, "x2": 555, "y2": 790, "w": 0.5 },
+    { "type": "text", "x": 40, "y": 806, "size": 9, "text": "{{t:footer}}" }
+  ]
+}

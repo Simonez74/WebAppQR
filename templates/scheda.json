@@ -1,0 +1,10 @@
+{
+  "elements": [
+    { "type": "text", "x": 40, "y": 60,  "size": 20, "bold": true, "text": "{{t:title}}" },
+    { "type": "text", "x": 40, "y": 82,  "size": 10, "text": "{{t:date}}: {{data}}" },
+    { "type": "line", "x1": 40, "y1": 95, "x2": 555, "y2": 95, "w": 1 },
+    { "type": "fields", "x": 40, "y": 120, "size": 11, "labelWidth": 160, "valueWidth": 340, "step": 20 },
+    { "type": "line", "x1": 40, "y1": 790, "x2": 555, "y2": 790, "w": 0.5 },
+    { "type": "text", "x": 40, "y": 806, "size": 9, "text": "{{t:footer}}" }
+  ]
+}

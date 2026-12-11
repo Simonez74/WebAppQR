@@ -1,0 +1,82 @@
+{
+  "elements": [
+    {
+      "type": "text",
+      "x": 40,
+      "y": 60,
+      "size": 20,
+      "bold": true,
+      "text": "{{t:istr.title}}"
+    },
+    {
+      "type": "text",
+      "x": 40,
+      "y": 82,
+      "size": 10,
+      "text": "{{matricola}} - {{descrizione}}"
+    },
+    {
+      "type": "line",
+      "x1": 40,
+      "y1": 95,
+      "x2": 555,
+      "y2": 95,
+      "w": 1
+    },
+    {
+      "type": "text",
+      "x": 40,
+      "y": 125,
+      "size": 11,
+      "width": 515,
+      "text": "{{t:istr.intro}}"
+    },
+    {
+      "type": "text",
+      "x": 40,
+      "y": 185,
+      "size": 11,
+      "width": 515,
+      "text": "1. {{t:istr.1}}"
+    },
+    {
+      "type": "text",
+      "x": 40,
+      "y": 250,
+      "size": 11,
+      "width": 515,
+      "text": "2. {{t:istr.2}}"
+    },
+    {
+      "type": "text",
+      "x": 40,
+      "y": 315,
+      "size": 11,
+      "width": 515,
+      "text": "3. {{t:istr.3}}"
+    },
+    {
+      "type": "text",
+      "x": 40,
+      "y": 380,
+      "size": 11,
+      "width": 515,
+      "text": "4. {{t:istr.4}}"
+    },
+    {
+      "type": "line",
+      "x1": 40,
+      "y1": 790,
+      "x2": 555,
+      "y2": 790,
+      "w": 0.5
+    },
+    {
+      "type": "text",
+      "x": 40,
+      "y": 806,
+      "size": 9,
+      "text": "{{t:footer}} - {{data}}"
+    }
+  ]
+}
