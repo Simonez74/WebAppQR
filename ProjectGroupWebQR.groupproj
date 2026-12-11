@@ -1,0 +1,48 @@
+﻿<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+    <PropertyGroup>
+        <ProjectGuid>{ECF6A078-516D-4F2E-8C26-8692B4A85634}</ProjectGuid>
+    </PropertyGroup>
+    <ItemGroup>
+        <Projects Include="WebAppQR.dproj">
+            <Dependencies/>
+        </Projects>
+        <Projects Include="WebAppQRService.dproj">
+            <Dependencies/>
+        </Projects>
+    </ItemGroup>
+    <ProjectExtensions>
+        <Borland.Personality>Default.Personality.12</Borland.Personality>
+        <Borland.ProjectType/>
+        <BorlandProject>
+            <Default.Personality/>
+        </BorlandProject>
+    </ProjectExtensions>
+    <Target Name="WebAppQR">
+        <MSBuild Projects="WebAppQR.dproj"/>
+    </Target>
+    <Target Name="WebAppQR:Clean">
+        <MSBuild Projects="WebAppQR.dproj" Targets="Clean"/>
+    </Target>
+    <Target Name="WebAppQR:Make">
+        <MSBuild Projects="WebAppQR.dproj" Targets="Make"/>
+    </Target>
+    <Target Name="WebAppQRService">
+        <MSBuild Projects="WebAppQRService.dproj"/>
+    </Target>
+    <Target Name="WebAppQRService:Clean">
+        <MSBuild Projects="WebAppQRService.dproj" Targets="Clean"/>
+    </Target>
+    <Target Name="WebAppQRService:Make">
+        <MSBuild Projects="WebAppQRService.dproj" Targets="Make"/>
+    </Target>
+    <Target Name="Build">
+        <CallTarget Targets="WebAppQR;WebAppQRService"/>
+    </Target>
+    <Target Name="Clean">
+        <CallTarget Targets="WebAppQR:Clean;WebAppQRService:Clean"/>
+    </Target>
+    <Target Name="Make">
+        <CallTarget Targets="WebAppQR:Make;WebAppQRService:Make"/>
+    </Target>
+    <Import Project="$(BDS)\Bin\CodeGear.Group.Targets" Condition="Exists('$(BDS)\Bin\CodeGear.Group.Targets')"/>
+</Project>
