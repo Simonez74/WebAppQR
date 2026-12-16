@@ -1,0 +1,204 @@
+{
+  "elements": [
+    { 
+        "type": "image",
+        "file": "logo.png",
+        "x": 40,
+        "y": 30,
+        "h": 70
+    },
+    {
+        "type": "text",
+        "x": 40,
+        "y": 150,
+        "size": 18,
+        "bold": true,
+        "align": "center",
+        "text": "{{t:dc.title}}"
+    },
+    {
+        "type": "text",
+        "x": 40,
+        "y": 165,
+        "size": 10,
+        "align": "center",
+        "text": "{{t:dc.subtitle}}"
+    },
+    { 
+        "type": "text",
+        "x": 40,
+        "y": 190,
+        "size": 14,
+        "bold": true,
+        "align": "center",
+        "text": "{{t:dc.fabbricante}}"
+    },    
+    {
+        "type": "text",
+        "x": 40,
+        "y": 215,
+        "size": 14,
+        "align": "left",
+        "text": "SORMA s.p.a."
+    },        
+    { 
+        "type": "line",
+        "x1": 40,
+        "y1": 220,
+        "x2": 555,
+        "y2": 220,
+        "w": 1
+    },
+    {
+        "type": "text",
+        "x": 40,
+        "y": 228,
+        "size": 8,
+        "align": "left",
+        "text": "fabbricante"
+    },            
+    {
+        "type": "text",
+        "x": 40,
+        "y": 240,
+        "size": 14,
+        "align": "left",
+        "text": "Via delle Mele, 65                                       47522                                      FC"
+    },        
+    {
+        "type": "line",
+        "x1": 40,
+        "y1": 245,
+        "x2": 555,
+        "y2": 245,
+        "w": 1
+    },    
+    {
+        "type": "text",
+        "x": 40,
+        "y": 253,
+        "size": 8,
+        "align": "left",
+        "text": "Indirizzo                                                                                                         Cap                                                                       Provincia"
+    },            
+    { 
+        "type": "text",
+        "x": 40,
+        "y": 270,
+        "size": 14,
+        "align": "left",
+        "text": "Cesena                                                        Italia"
+    },              
+    {
+        "type": "line",
+        "x1": 40,
+        "y1": 275,
+        "x2": 555,
+        "y2": 275,
+        "w": 1
+    },    
+    {
+        "type": "text",
+        "x": 40,
+        "y": 283,
+        "size": 8,
+        "align": "left",
+        "text": "Città                                                                                                                 Stato"
+    },                
+    { 
+        "type": "text",
+        "x": 40,
+        "y": 300,
+        "size": 11,
+        "align": "center",
+        "width": 515,
+        "text": "{{t:dc.intro1}}"
+    },
+    {
+        "type": "text",
+        "x": 40,
+        "y": 313,
+        "size": 11,
+        "align": "center",
+        "width": 515,
+        "text": "{{t:dc.intro2}}"
+    },    
+    {
+        "type": "text",
+        "x": 40,
+        "y": 326,
+        "size": 11,
+        "align": "center",
+        "width": 515,
+        "text": "{{t:dc.intro3}}"
+    },        
+    {
+        "type": "text",
+        "x": 40,
+        "y": 356,
+        "size": 13,
+        "bold": true,
+        "align": "center",
+        "text": "{{t:dc.body1}}"
+    },
+    { 
+        "type": "text",
+        "x": 40,
+        "y": 386,
+        "size": 11,
+        "align": "center",
+        "text": "{{t:dc.body2}}" 
+    },    
+    {
+        "type": "text",
+        "x": 40,
+        "y": 399,
+        "size": 11,
+        "align": "center",
+        "text": "{{t:dc.body3}}"
+    },        
+    { 
+        "type": "rect",
+        "x": 40,
+        "y": 420,
+        "w": 515,
+        "h": 120,
+        "lineWidth": 0.5,
+        "stroke": "#999999",
+        "fill": "#F2F2F2"
+    },
+    {
+        "type": "fields",
+        "x": 55,
+        "y": 442,
+        "size": 11,
+        "labelWidth": 170,
+        "valueWidth": 320,
+        "step": 20,
+        "columns": ["matricola", "descrizione", "modello", "anno_costruzione", "cliente"]
+    },
+    { 
+        "type": "text",
+        "x": 40,
+        "y": 580,
+        "size": 11,
+        "align": "center",
+        "text": "{{t:dc.footer1}}"
+    },    
+
+
+    
+    { "type": "list", "source": "normative", "x": 55, "y": 598, "size": 11, "width": 500, "step": 15,
+      "bullet": "•", "text": "{{codice}} – {{titolo}}", "empty": "{{t:dc.norme.none}}", "until": 675 },
+
+
+    
+
+    { "type": "text", "x": 40, "y": 690, "size": 11, "bold": true, "text": "{{t:dc.place}}: {{data}}" },
+    { "type": "text", "x": 40, "y": 690, "size": 11, "bold": true, "align": "right", "text": "{{t:dc.sign}}" },
+    { "type": "line", "x1": 375, "y1": 735, "x2": 555, "y2": 735, "w": 0.5 },
+    { "type": "text", "x": 40, "y": 750, "size": 12, "bold": true, "text": "{{data_installazione}}" }    
+    { "type": "line", "x1": 40, "y1": 790, "x2": 555, "y2": 790, "w": 0.5, "fixed": true },
+    { "type": "text", "x": 40, "y": 806, "size": 9, "text": "{{t:footer}}", "fixed": true }
+  ]
+}
