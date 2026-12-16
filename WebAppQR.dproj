@@ -3,7 +3,7 @@
         <ProjectGuid>{EC42A4A5-21D7-4306-AAC7-C929FAC103E9}</ProjectGuid>
         <MainSource>WebAppQR.dpr</MainSource>
         <Base>True</Base>
-        <Config Condition="'$(Config)'==''">Debug</Config>
+        <Config Condition="'$(Config)'==''">Release</Config>
         <ProjectName Condition="'$(ProjectName)'==''">WebAppQR</ProjectName>
         <TargetedPlatforms>693377</TargetedPlatforms>
         <AppType>Console</AppType>

@@ -31,6 +31,7 @@ type
     FDocsComuniDir: string;       // documenti per tutti (cliente, macchina e modello NULL): <cartella>\<nome_file>
     FDocsModelliDir: string;      // documenti di un modello (cliente e macchina NULL): <cartella>\<modello>\<nome_file>
     FSql, FTemplate, FDefLang: string;
+    FLists: TStringList;          // query delle liste dei PDF: nome=SQL (sezione [Liste] del .ini)
     FTrustProxy: Boolean;
     FGuard: TLoginGuard;          // conta le matricole inesistenti per IP
     FLogLock: TObject;
@@ -156,7 +157,8 @@ constructor TQrApp.Create(const IniFileName: string);
 var
   Ini: TIniFile;
   Params: TStringList;
-  Base, Driver, Host, DocsDir: string;
+  Base, Driver, Host, DocsDir, ListNames: string;
+  I: Integer;
 begin
   inherited Create;
   Base := ExtractFilePath(ParamStr(0));
@@ -181,6 +183,17 @@ begin
     FSql := Ini.ReadString('Query', 'SQL', '');
     FTemplate := Ini.ReadString('Report', 'Template', 'scheda');
     FDefLang := Ini.ReadString('Report', 'DefaultLang', 'it');
+    // Liste dei PDF (elementi "list" dei modelli), tutte e solo quelle della sezione [Liste]:
+    // nome=SQL; :codice = matricola, gli altri parametri prendono il valore del campo
+    // omonimo del record della macchina. Un modello che usa un "source" non presente
+    // qui da' errore (nel log: "Lista non configurata").
+    FLists := TStringList.Create;
+    Ini.ReadSectionValues('Liste', FLists);
+    ListNames := '';
+    for I := 0 to FLists.Count - 1 do
+      ListNames := ListNames + IfThen(ListNames <> '', ', ') + FLists.Names[I];
+    if ListNames = '' then ListNames := '(nessuna)';
+    Log('Avvio - liste PDF caricate dal .ini: ' + ListNames);
     FTrustProxy := Ini.ReadBool('Server', 'TrustProxy', False);
     FGuard := TLoginGuard.Create(10, 10);     // 10 matricole sbagliate -> blocco 10 minuti
 
@@ -211,6 +224,7 @@ begin
   Stop;
   FServer.Free;
   FGuard.Free;
+  FLists.Free;
   FLogLock.Free;
   inherited;
 end;
@@ -612,9 +626,10 @@ var
   Q: TFDQuery;
   Rep: TReportBuilder;
   MS: TMemoryStream;
-  T, Safe: string;
+  T, Safe, M: string;
   Ch: Char;
 begin
+  M := Matricola;   // copia locale, usata dal fornitore delle liste
   // Modello: solo lettere, cifre, - e _ ; se manca si usa quello del .ini
   T := '';
   for Ch in Tpl do
@@ -649,6 +664,38 @@ begin
       MS := TMemoryStream.Create;
       Rep := TReportBuilder.Create(FTplDir, T, Lang, FDefLang);
       try
+        // Per gli elementi "list" del modello: esegue la query della lista indicata
+        // (sezione [Liste] del .ini) sulla stessa connessione
+        Rep.ListProvider :=
+          function(const Source: string; Rec: TDataSet): TDataSet
+          var
+            L: TFDQuery;
+            I: Integer;
+            F: TField;
+            Sql: string;
+          begin
+            Sql := FLists.Values[Source];
+            if Sql = '' then
+              raise Exception.Create('Lista non configurata ([Liste] nel .ini): ' + Source);
+            L := TFDQuery.Create(nil);
+            try
+              L.Connection := Conn;
+              L.SQL.Text := Sql;
+              for I := 0 to L.Params.Count - 1 do
+                if SameText(L.Params[I].Name, 'codice') then
+                  L.Params[I].AsString := M
+                else
+                begin
+                  F := Rec.FindField(L.Params[I].Name);
+                  if F <> nil then L.Params[I].Value := F.Value;
+                end;
+              L.Open;
+            except
+              L.Free;
+              raise;
+            end;
+            Result := L;
+          end;
         Rep.Render(Q, MS);
       finally
         Rep.Free;
@@ -685,7 +732,7 @@ end;
 
 procedure TQrApp.StaticFile(const Doc: string; R: TIdHTTPResponseInfo);
 var
-  Name, Ext, CT,Mime:  string;
+  Name, Mime:  string;
 begin
   if Doc = '/' then
     Name := 'index.html'

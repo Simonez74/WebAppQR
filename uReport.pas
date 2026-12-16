@@ -1,4 +1,4 @@
-unit uReport;
+﻿unit uReport;
 
 (* Costruisce un PDF da un modello JSON + file lingua JSON + record della query.
 
@@ -11,9 +11,18 @@ unit uReport;
   gli elementi sono disegnati nell'ordine: il primo sta sotto a tutti):
     text   x, y, size, bold, text, width (a capo), align (left|center|right), color (#RRGGBB)
     line   x1, y1, x2, y2, w (spessore), color
-    rect   x, y, w, h, lineWidth, stroke (#RRGGBB bordo), fill (#RRGGBB riempimento)
+    rect   x, y, w, h, lineWidth, bordo (#RRGGBB bordo), riempimento (#RRGGBB riempimento)
     image  file (in templates\img\, JPG o PNG), x, y, w, h (0 = proporzionale)
-    fields x, y, size, labelWidth, valueWidth, step, columns (opzionale: ["matricola", ...]) *)
+    fields x, y, size, labelWidth, valueWidth, step, columns (opzionale: ["matricola", ...]),
+           label (false = solo i valori, senza etichetta)
+  Per un singolo valore senza etichetta basta un text: { "type": "text", ..., "text": "{{modello}}" }
+    list   source (nome della lista, es. "normative": la query e' nel .ini, sezione [Liste]),
+           x, y, size, width, step (distanza minima fra le voci), bold, color,
+           text (riga per ogni record, es. "{{codice}} - {{titolo}}"; i {{campo}} sono quelli
+           della lista), bullet (es. "-" o "•"), empty (testo se la lista e' vuota)
+           until (y dove iniziano gli elementi successivi: se la lista va oltre, tutti gli
+           elementi che seguono scendono della differenza, tranne quelli con "fixed": true)
+  Qualsiasi elemento: fixed (true = non viene spostato da una lista lunga, es. pie' di pagina) *)
 
 interface
 
@@ -22,20 +31,30 @@ uses
   System.Math, Data.DB, uPdfLite;
 
 type
+  { Restituisce il dataset (gia' aperto) della lista Source per il record corrente Rec.
+    Il dataset restituito viene liberato dal TReportBuilder. }
+  TListProvider = reference to function(const Source: string; Rec: TDataSet): TDataSet;
+
   TReportBuilder = class
   private
+    FListProvider: TListProvider;
     FTplDir: string;
     FTpl, FLang, FDef: TJSONObject;
     FElements: TJSONArray;
     FFmt: TFormatSettings;
     FDateFmt: string;
     FDepth: Integer;
+    FShift: Double;        // spostamento verso il basso degli elementi dopo una lista troppo lunga
+    function ShiftOf(El: TJSONObject): Double;
     function Tr(const Key: string): string;
     function Resolve(const Key: string; DS: TDataSet): string;
     function Expand(const S: string; DS: TDataSet): string;
     function FormatValue(F: TField): string;
     procedure Draw(Pdf: TPdfLite; El: TJSONObject; DS: TDataSet);
+    procedure DrawList(Pdf: TPdfLite; El: TJSONObject; DS: TDataSet);
   public
+    { Da impostare se il modello usa elementi "list"; senza, le liste non vengono stampate }
+    property ListProvider: TListProvider read FListProvider write FListProvider;
     { TplDir: cartella modelli. TemplateName: es. 'scheda' -> scheda.json
       Lang: lingua richiesta (es. 'en'); DefLang: lingua di riserva (es. 'it') }
     constructor Create(const TplDir, TemplateName, Lang, DefLang: string);
@@ -226,6 +245,7 @@ procedure TReportBuilder.Draw(Pdf: TPdfLite; El: TJSONObject; DS: TDataSet);
 var
   Typ, Lbl: string;
   X, Y, Size, Step, LabelW, ValueW: Double;
+  ShowLabel: Boolean;
   F: TField;
   Cols: TJSONArray;
   V: TJSONValue;
@@ -234,17 +254,23 @@ var
   var
     N: Integer;
   begin
-    Lbl := Tr('f.' + LowerCase(Fld.FieldName));
-    if Lbl = '' then Lbl := Fld.FieldName;
-    Pdf.Text(X, Y, Size, True, Lbl, LabelW - 8);
-    N := Pdf.Text(X + LabelW, Y, Size, False, FormatValue(Fld), ValueW);
+    if ShowLabel then
+    begin
+      Lbl := Tr('f.' + LowerCase(Fld.FieldName));
+      if Lbl = '' then Lbl := Fld.FieldName;
+      Pdf.Text(X, Y, Size, True, Lbl, LabelW - 8);
+      N := Pdf.Text(X + LabelW, Y, Size, False, FormatValue(Fld), ValueW);
+    end
+    else
+      // "label": false -> solo il valore, a partire da x
+      N := Pdf.Text(X, Y, Size, False, FormatValue(Fld), ValueW);
     Y := Y + Max(Step, N * Size * 1.2 + 4);
   end;
 
 begin
   Typ := JStr(El, 'type', '');
   X := JNum(El, 'x', 0);
-  Y := JNum(El, 'y', 0);
+  Y := JNum(El, 'y', 0) + ShiftOf(El);
   Size := JNum(El, 'size', 11);
 
   if Typ = 'text' then
@@ -253,17 +279,20 @@ begin
       ParseAlign(JStr(El, 'align', 'left')), JStr(El, 'color', ''))
 
   else if Typ = 'line' then
-    Pdf.Line(JNum(El, 'x1', 0), JNum(El, 'y1', 0), JNum(El, 'x2', 0),
-      JNum(El, 'y2', 0), JNum(El, 'w', 1), JStr(El, 'color', ''))
+    Pdf.Line(JNum(El, 'x1', 0), JNum(El, 'y1', 0) + ShiftOf(El), JNum(El, 'x2', 0),
+      JNum(El, 'y2', 0) + ShiftOf(El), JNum(El, 'w', 1), JStr(El, 'color', ''))
 
   else if Typ = 'rect' then
     Pdf.Rect(X, Y, JNum(El, 'w', 0), JNum(El, 'h', 0), JNum(El, 'lineWidth', 1),
-      JStr(El, 'stroke', ''), JStr(El, 'fill', ''))
+      JStr(El, 'bordo', ''), JStr(El, 'riempimento', ''))
 
   else if Typ = 'image' then
     // solo il nome del file: le immagini stanno sempre in templates\img\
     Pdf.Image(TPath.Combine(TPath.Combine(FTplDir, 'img'),
       TPath.GetFileName(JStr(El, 'file', ''))), X, Y, JNum(El, 'w', 0), JNum(El, 'h', 0))
+
+  else if Typ = 'list' then
+    DrawList(Pdf, El, DS)
 
   else if Typ = 'fields' then
   begin
@@ -272,6 +301,7 @@ begin
     Step := JNum(El, 'step', 18);
     LabelW := JNum(El, 'labelWidth', 150);
     ValueW := JNum(El, 'valueWidth', 300);
+    ShowLabel := JBool(El, 'label', True);
     if El.TryGetValue<TJSONArray>('columns', Cols) then
     begin
       for V in Cols do
@@ -287,6 +317,67 @@ begin
   end;
 end;
 
+// Spostamento da applicare a un elemento: nessuno per quelli con "fixed": true (es. pie' di pagina)
+function TReportBuilder.ShiftOf(El: TJSONObject): Double;
+begin
+  if JBool(El, 'fixed', False) then Result := 0 else Result := FShift;
+end;
+
+procedure TReportBuilder.DrawList(Pdf: TPdfLite; El: TJSONObject; DS: TDataSet);
+var
+  L: TDataSet;
+  X, Y, Size, Width, Step, Indent, UntilY, Shift0: Double;
+  Bold: Boolean;
+  Tpl, Bullet, Color, Empty: string;
+  N: Integer;
+begin
+  if not Assigned(FListProvider) then Exit;
+  Shift0 := ShiftOf(El);
+  X := JNum(El, 'x', 0);
+  Y := JNum(El, 'y', 0) + Shift0;
+  UntilY := JNum(El, 'until', 0);
+  Size := JNum(El, 'size', 11);
+  Width := JNum(El, 'width', 515);
+  Step := JNum(El, 'step', Size * 1.4);
+  Bold := JBool(El, 'bold', False);
+  Color := JStr(El, 'color', '');
+  Tpl := JStr(El, 'text', '');
+  Bullet := JStr(El, 'bullet', '');
+  Empty := JStr(El, 'empty', '');
+  // con il punto elenco il testo parte un po' piu' a destra e va a capo allineato
+  if Bullet <> '' then Indent := Pdf.TextWidth(Bullet + ' ', Size, Bold) + 2 else Indent := 0;
+
+  L := FListProvider(JStr(El, 'source', ''), DS);
+  try
+    if L.IsEmpty then
+    begin
+      if Empty <> '' then
+      begin
+        N := Pdf.Text(X, Y, Size, Bold, Expand(Empty, DS), Width, paLeft, Color);
+        Y := Y + Max(Step, N * Size * 1.2 + 4);
+      end;
+    end
+    else
+    begin
+      L.First;
+      while not L.Eof do
+      begin
+        if Bullet <> '' then
+          Pdf.Text(X, Y, Size, Bold, Bullet, 0, paLeft, Color);
+        N := Pdf.Text(X + Indent, Y, Size, Bold, Expand(Tpl, L), Width - Indent, paLeft, Color);
+        Y := Y + Max(Step, N * Size * 1.2 + 4);
+        L.Next;
+      end;
+    end;
+  finally
+    L.Free;
+  end;
+  // "until": y dove iniziano gli elementi successivi. Se la lista arriva oltre,
+  // tutti gli elementi che seguono (tranne quelli "fixed") scendono della differenza.
+  if (UntilY > 0) and (Y > UntilY + Shift0) then
+    FShift := FShift + (Y - (UntilY + Shift0));
+end;
+
 procedure TReportBuilder.Render(DS: TDataSet; Output: TStream);
 var
   Pdf: TPdfLite;
@@ -298,6 +389,7 @@ begin
     while not DS.Eof do
     begin
       Pdf.NewPage;
+      FShift := 0;
       for V in FElements do
         if V is TJSONObject then
           Draw(Pdf, TJSONObject(V), DS);
