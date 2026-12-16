@@ -1,0 +1,18 @@
+Cosa succede se una lista è più lunga del previsto
+
+Ogni lista ha il proprio until, e gli spostamenti si sommano. Per esempio, se le direttive sono più del previsto:
+1. la prima lista supera until: 600 di 15 punti;
+2. tutto quello che segue scende di 15: il titoletto delle norme, la seconda lista, luogo e data, la firma;
+3. se anche le norme superano il loro until: 675 (già spostato di 15, quindi 690), tutto ciò che viene dopo scende ancora.
+
+Gli elementi con "fixed": true, cioè il piè di pagina, restano fermi.
+
+Regole da ricordare
+
+- Nomi: ogni lista ha un nome diverso in [Liste] e lo stesso nome in "source". Se un modello JSON usa un source che non c'è nel .ini, il PDF non viene generato e nel log trovi Lista non configurata ([Liste] nel .ini): <nome>.
+- Una riga per lista: nel .ini la query va su una sola riga.
+- Parametri della query:
+  - :codice è sempre la matricola;
+  - qualsiasi altro parametro prende il valore del campo con lo stesso nome della query principale [Query]. Per esempio :modello vale il modello della macchina, quindi ... WHERE mn.modello = :modello funziona.
+- Campi nel testo: in "text" si usano i campi della SELECT di quella lista ({{codice}}, {{titolo}}…). Nel testo "empty" invece si usano i campi della macchina ({{modello}}, {{matricola}}).
+- Spazio sulla pagina: tra le due liste lo spazio è poco. Con molte voci conviene ridurre size e step (per esempio 10 e 13), altrimenti la parte bassa finisce sul piè di pagina.

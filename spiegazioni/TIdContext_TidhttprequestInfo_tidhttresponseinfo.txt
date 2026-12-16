@@ -1,0 +1,107 @@
+procedure TQrApp.CommandGet(AContext: TIdContext;
+  ARequestInfo: TIdHTTPRequestInfo; AResponseInfo: TIdHTTPResponseInfo);
+
+In breve:
+- ARequestInfo è la domanda del browser: la leggi;
+- AResponseInfo è la risposta: la riempi;
+- AContext è la connessione su cui viaggiano domanda e risposta.
+
+---
+
+1. ARequestInfo: TIdHTTPRequestInfo, cioè la richiesta
+
+Contiene tutto quello che il browser ha mandato. Tu lo leggi.
+
+┌────────────┬────────────────────────────────────────┬─────────────────────────────────────┐
+│ Proprietà  │             Cosa contiene              │               Esempio               │
+├────────────┼────────────────────────────────────────┼─────────────────────────────────────┤
+│ Document   │ il percorso richiesto, senza parametri │ /api/macchina/MAT-2201              │
+├────────────┼────────────────────────────────────────┼─────────────────────────────────────┤
+│ Params     │ i parametri dopo il ?                  │ tpl=scheda, lang=it                 │
+├────────────┼────────────────────────────────────────┼─────────────────────────────────────┤
+│ Command    │ il metodo HTTP                         │ GET, POST                           │
+├────────────┼────────────────────────────────────────┼─────────────────────────────────────┤
+│ RawHeaders │ le intestazioni inviate dal browser    │ User-Agent, X-Forwarded-For         │
+├────────────┼────────────────────────────────────────┼─────────────────────────────────────┤
+│ RemoteIP   │ l'IP di chi chiama                     │ 93.41.12.7                          │
+├────────────┼────────────────────────────────────────┼─────────────────────────────────────┤
+│ URI        │ l'indirizzo completo richiesto         │ /report/MAT-2201?tpl=scheda&lang=it │
+└────────────┴────────────────────────────────────────┴─────────────────────────────────────┘
+
+Esempi nel tuo codice:
+Doc := ARequestInfo.Document;                 // '/report/MAT-2201'
+P := Doc.Split(['/']);                        // per capire quale API chiamare
+ARequestInfo.Params.Values['tpl']             // 'scheda'
+ARequestInfo.Params.Values['lang']            // 'it'
+Req.RawHeaders.Values['X-Forwarded-For']      // IP vero quando c'è un proxy davanti (in ClientIp)
+
+---
+
+2. AResponseInfo: TIdHTTPResponseInfo, cioè la risposta
+
+È la risposta "vuota" che Indy ti prepara. Tu la riempi, e quando CommandGet finisce Indy la spedisce al browser.
+
+┌───────────────────┬────────────────────────────┬────────────────────────────────────────────────────────────────┐
+│     Proprietà     │        A cosa serve        │                     Esempio nel tuo codice                     │
+├───────────────────┼────────────────────────────┼────────────────────────────────────────────────────────────────┤
+│ ResponseNo        │ codice di stato HTTP       │ 200 ok, 404 non trovato, 429 troppi tentativi, 500 errore      │
+├───────────────────┼────────────────────────────┼────────────────────────────────────────────────────────────────┤
+│ ContentType       │ che tipo di contenuto      │ 'application/pdf', 'application/json'                          │
+│                   │ mandi                      │                                                                │
+├───────────────────┼────────────────────────────┼────────────────────────────────────────────────────────────────┤
+│ ContentText       │ il corpo della risposta,   │ 'Non trovato', il JSON                                         │
+│                   │ se è testo                 │                                                                │
+├───────────────────┼────────────────────────────┼────────────────────────────────────────────────────────────────┤
+│ ContentStream     │ il corpo, se è un file o   │ il PDF in un TMemoryStream, un file in un TFileStream          │
+│                   │ dati binari                │                                                                │
+├───────────────────┼────────────────────────────┼────────────────────────────────────────────────────────────────┤
+│ FreeContentStream │ se True, Indy libera lo    │ R.FreeContentStream := True                                    │
+│                   │ stream dopo l'invio        │                                                                │
+├───────────────────┼────────────────────────────┼────────────────────────────────────────────────────────────────┤
+│                   │                            │ Content-Disposition: attachment;                               │
+│ CustomHeaders     │ intestazioni aggiuntive    │ filename="scheda_MAT-2201.pdf" (fa scaricare il file con quel  │
+│                   │                            │ nome)                                                          │
+└───────────────────┴────────────────────────────┴────────────────────────────────────────────────────────────────┘
+
+Per esempio in ApiReport:
+R.ResponseNo := 200;
+R.ContentType := 'application/pdf';
+R.CustomHeaders.Values['Content-Disposition'] := 'attachment; filename="...pdf"';
+R.ContentStream := MS;          // il PDF generato
+R.FreeContentStream := True;    // lo libera Indy dopo averlo spedito
+MS := nil;                      // così il finally non lo libera una seconda volta
+
+Nel codice la trovi spesso chiamata R, perché CommandGet la passa alle varie funzioni (ApiMacchina(..., AResponseInfo) → parametro R).
+
+---
+
+3. AContext: TIdContext, cioè la connessione
+
+Rappresenta la connessione TCP con quel client: il "tubo" su cui passano richiesta e risposta. Serve meno spesso, perché per l'HTTP bastano gli altri due. Il tuo codice lo usa in un solo punto:
+
+Ip := ClientIp(AContext, ARequestInfo);
+
+Dentro ClientIp, AContext.Binding.PeerIP è l'IP da cui arriva fisicamente la connessione:
+- senza proxy è l'IP del visitatore;
+- con un proxy davanti (Caddy, IIS) è 127.0.0.1, cioè il proxy stesso. Per questo con TrustProxy=1 l'IP vero si legge invece da X-Forwarded-For.
+
+---
+
+Cosa succede quando qualcuno apre una pagina
+
+1. Il browser chiama https://.../api/macchina/MAT-2201.
+2. Indy accetta la connessione e crea AContext.
+3. Indy legge la richiesta e riempie ARequestInfo (Document = '/api/macchina/MAT-2201').
+4. Indy prepara un AResponseInfo vuoto e chiama CommandGet.
+5. Il tuo codice legge ARequestInfo, capisce che deve chiamare ApiMacchina, interroga il DB e riempie AResponseInfo (200, JSON).
+6. CommandGet termina e Indy spedisce la risposta al browser.
+
+---
+
+Una cosa importante: le richieste arrivano in parallelo
+
+Indy gestisce ogni connessione in un thread separato. Se dieci telefoni scansionano un QR nello stesso momento, CommandGet gira dieci volte contemporaneamente, ognuna con il proprio AContext, ARequestInfo e AResponseInfo.
+
+Per questo il tuo codice:
+- crea una connessione al database per ogni richiesta (NewQuery(Conn)) invece di usarne una condivisa;
+- protegge la scrittura del log con un lucchetto (FLogLock), perché due thread che scrivono insieme sullo stesso file lo rovinerebbero.

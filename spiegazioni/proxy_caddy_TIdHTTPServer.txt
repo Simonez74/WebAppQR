@@ -1,0 +1,82 @@
+ se sono dietro proxy legge la variabile FTrustProxy se true prende l'ip da  X := Trim(Req.RawHeaders.Values['X-Forwarded-For']); ma non ho capito come funziona ? mi speighi con un esempio ?
+
+  Read 1 file
+
+Prima un concetto: ogni richiesta ha due possibili indirizzi IP.
+
+- AContext.Binding.PeerIP: l'IP del computer che ha aperto fisicamente la connessione verso l'app. È affidabile, perché viene dalla rete e non si può falsificare.
+- X-Forwarded-For: un'intestazione di testo dentro la richiesta, come un biglietto allegato. Il proxy ci scrive l'IP del visitatore originale. Essendo testo, chiunque può scriverne uno.
+
+Esempio 1: senza proxy (TrustProxy=0)
+
+Un telefono con IP 93.41.12.7 apre direttamente http://<server>:8081/api/macchina/MAT-2201:
+
+Telefono 93.41.12.7  ───────────────▶  WebAppQR (porta 8081)
+
+- PeerIP = 93.41.12.7, cioè il telefono, ed è l'IP giusto.
+- FTrustProxy è False, quindi il codice si ferma alla riga 247: Result := '93.41.12.7'.
+
+Se quel telefono sbaglia 10 matricole, FGuard blocca 93.41.12.7. ✔
+
+Esempio 2: con proxy ma TrustProxy=0 (configurazione sbagliata)
+
+Telefono 93.41.12.7 ──HTTPS──▶ Caddy ──HTTP──▶ WebAppQR (127.0.0.1:8081)
+
+Ora la connessione verso l'app la apre Caddy, non il telefono. Quindi:
+- PeerIP = 127.0.0.1, cioè il proxy, per tutti i visitatori.
+
+Per FGuard sembra che tutto il mondo sia una sola persona. Dopo 10 matricole sbagliate in totale, anche di persone diverse, viene bloccato 127.0.0.1, cioè tutti gli utenti per 10 minuti. ✘
+
+Esempio 3: con proxy e TrustProxy=1 (configurazione giusta)
+
+Quando Caddy inoltra la richiesta, aggiunge una riga alle intestazioni:
+
+GET /api/macchina/MAT-2201 HTTP/1.1
+Host: qr.sormagroup.com
+X-Forwarded-For: 93.41.12.7        ← scritta da Caddy: "la richiesta viene da qui"
+
+Il codice fa:
+Result := AContext.Binding.PeerIP;                 // '127.0.0.1' (Caddy)
+if FTrustProxy then                                // True
+begin
+  X := Trim(Req.RawHeaders.Values['X-Forwarded-For']);   // X = '93.41.12.7'
+  if X <> '' then
+    Result := Trim(X.Split([','])[0]);             // Result = '93.41.12.7'
+end;
+Risultato: 93.41.12.7, l'IP vero del telefono. ✔
+
+Perché Split([','])[0]? Se la richiesta passa per più proxy, ognuno aggiunge in fondo l'IP da cui ha ricevuto la richiesta, separato da virgola:
+
+Telefono 93.41.12.7 ─▶ proxy aziendale 10.0.0.5 ─▶ Caddy ─▶ WebAppQR
+X-Forwarded-For: 93.41.12.7, 10.0.0.5
+                 └─ [0] ─┘   └─ [1] ─┘
+Split([',']) divide in ['93.41.12.7', ' 10.0.0.5'], e [0] prende il primo, cioè il client originale.
+
+Esempio 4: perché TrustProxy=1 richiede la porta 8081 chiusa
+
+L'intestazione è solo testo, quindi un malintenzionato può scriverla lui. Se la porta 8081 è raggiungibile da Internet, può saltare il proxy e chiamare l'app direttamente:
+
+Attaccante 5.6.7.8 ──────▶ WebAppQR :8081
+X-Forwarded-For: 1.1.1.1      ← inventato
+Con TrustProxy=1 l'app crede che l'IP sia 1.1.1.1. A ogni tentativo l'attaccante cambia il numero (1.1.1.2, 1.1.1.3…), quindi non viene mai bloccato e può provare matricole all'infinito.
+
+Per questo Host=127.0.0.1 e TrustProxy=1 vanno insieme: l'app accetta connessioni solo dalla macchina stessa, cioè dal proxy, e l'intestazione arriva sempre dal proxy.
+
+Un punto debole del codice attuale
+
+Anche passando dal proxy, l'attaccante può mandare lui una X-Forwarded-For falsa. Cosa succede dipende dal proxy.
+
+- Caddy (configurazione base): ignora l'intestazione arrivata dal visitatore e la sostituisce con l'IP vero. Prendere [0] è sicuro.
+- IIS/ARR o nginx (configurazione tipica): aggiungono l'IP vero in fondo a quello che c'era già:
+X-Forwarded-For: 1.1.1.1, 5.6.7.8
+                 └ falso ┘ └ vero, aggiunto dal proxy ┘
+  Qui [0] prende il valore falso, e il blocco si aggira di nuovo.
+
+La soluzione robusta è prendere l'ultimo valore, quello scritto dal tuo proxy, che è l'unico di cui ti puoi fidare:
+var Parts: TArray<string>;
+...
+Parts := X.Split([',']);
+Result := Trim(Parts[High(Parts)]);   // ultimo valore = aggiunto dal nostro proxy
+Con un solo proxy tuo davanti all'app (Caddy o IIS) l'ultimo valore è sempre l'IP vero del visitatore. Con Caddy, che sostituisce l'intestazione, primo e ultimo coincidono.
+
+Vuoi che applichi questa modifica in ClientIp?
