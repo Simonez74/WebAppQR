@@ -1,0 +1,94 @@
+La finestra si apre dalla cella lookup in quattro modi:
+- scrivendo direttamente nella cella: la prima lettera diventa l'inizio della ricerca;
+- con il pulsante "…" della cella;
+- con un doppio clic sulla cella;
+- con F4 o Alt+↓.
+
+
+
+
+
+Il filtro non è nell'SQL e non usa la proprietà Filter (la stringa). La query carica una volta tutti i documenti, e la scelta di quali righe mostrare la fa il codice in memoria, con l'evento OnFilterRecord.
+
+1. Il meccanismo di base (in TfrScheda)
+
+Nel .dfm di uFrScheda c'è Q.OnFilterRecord = QFilterRecord:
+
+procedure TfrScheda.QFilterRecord(DataSet: TDataSet; var Accept: Boolean);
+begin
+  Accept := Accetta(DataSet);      // Accetta è virtual
+end;
+
+Quando Q.Filtered = True, FireDAC chiama OnFilterRecord per ogni record. Se Accept = False, il record sparisce da griglia, RecordCount, First/Next e Locate. Non rilegge niente dal database: i dati restano in memoria e vengono solo nascosti. Con Filtered = False l'evento non viene chiamato e si vede tutto.
+
+Accetta è virtual, quindi ogni frame decide la sua regola. In TfrScheda la regola è "il testo di Cerca è contenuto in una colonna visibile".
+
+2. La regola dei documenti: 6 "stadi" in fila
+
+TfrDocumenti fa l'override:
+
+function TfrDocumenti.Accetta(DataSet: TDataSet): Boolean;
+begin
+  Result := PassaFino(DataSet, 6);   // deve passare gli stadi 0..5
+end;
+
+PassaFino(DataSet, N) controlla gli stadi da 0 a N-1 e si ferma al primo che fallisce. Ogni stadio è in PassaStadio:
+
+┌────────┬───────────┬──────────────────────────────────────────────────────────────┐
+│ Stadio │ Controllo │                           Passa se                           │
+├────────┼───────────┼──────────────────────────────────────────────────────────────┤
+│ 0      │ cbTipo    │ "Tutti" oppure tipo uguale                                   │
+├────────┼───────────┼──────────────────────────────────────────────────────────────┤
+│ 1      │ cbModello │ "(tutti)" oppure modello_rif uguale                          │
+├────────┼───────────┼──────────────────────────────────────────────────────────────┤
+│ 2      │ cbCliente │ "(tutti)" oppure cliente uguale                              │
+├────────┼───────────┼──────────────────────────────────────────────────────────────┤
+│ 3      │ cbCat     │ "(tutti)" oppure categoria uguale                            │
+├────────┼───────────┼──────────────────────────────────────────────────────────────┤
+│ 4      │ edTitolo  │ vuoto oppure il testo è contenuto nel titolo                 │
+├────────┼───────────┼──────────────────────────────────────────────────────────────┤
+│ 5      │ edCerca   │ inherited Accetta (colonne visibili) oppure id / caricato_il │
+└────────┴───────────┴──────────────────────────────────────────────────────────────┘
+
+Uno stadio "vuoto" (ItemIndex 0, testo vuoto) passa sempre. Un valore vuoto nel database diventa "(vuoto)", così si può filtrare anche quello.
+
+3. Quando cambi un filtro: FiltroCambiato → ApplicaFiltri
+
+Tutti i controlli dei filtri hanno OnChange = FiltroCambiato. Questo calcola da quale stadio parte il cambiamento e chiama ApplicaFiltri(Da):
+
+Salva;                       // se stavi modificando un record, lo salva prima
+Q.DisableControls;           // la griglia non si ridisegna a ogni passo
+Id := IdCorrente;            // ricorda il documento selezionato
+Q.Filtered := False;         // 1) vede TUTTI i record...
+AggiornaCombo(Da);           //    ...per ricostruire le tendine a cascata
+Q.Filtered := FiltroAttivo;  // 2) riattiva il filtro: FireDAC richiama Accetta su ogni record
+Q.Locate('id', Id, []);      // 3) torna sul documento di prima, se è ancora visibile
+Q.EnableControls;
+lblTrovati.Caption := ...;   // "N documenti"
+AggiornaLista;               // ricostruisce la vista Elenco (se visibile)
+
+Due punti che di solito non sono chiari:
+
+- Perché Filtered := False e poi di nuovo True. La condizione sta nel codice, quindi FireDAC non sa che è cambiata (con la stringa Filter lo saprebbe). Spegnere e riaccendere Filtered lo costringe a rivalutare Accetta su tutti i record.
+- FiltroAttivo restituisce True solo se almeno un filtro è impostato. Senza filtri Filtered resta False e l'evento non viene chiamato per niente.
+
+4. Le tendine a cascata: AggiornaCombo(Da)
+
+Con Q non filtrata, per ogni tendina dopo lo stadio Da, nell'ordine modello → cliente → categoria:
+
+1. scorre tutti i record e tiene solo quelli che passano i filtri precedenti (PassaFino(Q, K));
+2. ne raccoglie i valori distinti (una TStringList ordinata con dupIgnore);
+3. ricarica la tendina con "(tutti)" più quei valori;
+4. se la scelta di prima c'è ancora la rimette, altrimenti torna a "(tutti)".
+
+Le tendine si aggiornano una alla volta, in ordine, perché la cliente dipende dalla scelta (magari appena azzerata) della modello.
+
+Esempio. Scegli Modello = CA-16 e FiltroCambiato chiama ApplicaFiltri(1). Le tendine 0 e 1 non vengono toccate. Cliente viene ricostruita con i soli record che passano tipo e modello, quindi solo i clienti con documenti CA-16. Poi Categoria, con quelli che passano anche il cliente. Infine Filtered := True mostra i 3 documenti.
+
+5. FAggiorno
+
+È un flag contro i rientri. Durante "Azzera filtri" si cambiano più controlli di seguito e ognuno farebbe partire FiltroCambiato: con FAggiorno = True quelle chiamate escono subito, e alla fine si fa un solo ApplicaFiltri(-1), che ricostruisce tutte le tendine. Lo stesso flag evita che, mentre si riempie la ListView, OnSelectItem sposti il record corrente.
+
+Costo
+
+Ogni cambio di filtro scorre i record in memoria fino a 4 volte: 3 passate per le tendine più il filtro. Con centinaia di documenti è istantaneo. L'unica parte pesante è il campo calcolato su_disco (TFile.Exists), che viene ricalcolato a ogni passata. Se un giorno i documenti diventano migliaia, quel controllo andrebbe fatto una volta sola alla lettura.
